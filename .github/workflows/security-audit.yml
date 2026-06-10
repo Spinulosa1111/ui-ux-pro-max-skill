@@ -1,0 +1,56 @@
+name: Security Audit
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+jobs:
+  audit:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      # ── Guard: settings.local.json must never be committed ──────────────────
+      - name: Reject committed settings.local.json
+        run: |
+          if git ls-files | grep -q 'settings\.local\.json'; then
+            echo "❌ ERROR: settings.local.json is tracked by git."
+            echo "   This file may contain sensitive permission overrides."
+            echo "   Remove it with: git rm --cached path/to/settings.local.json"
+            exit 1
+          fi
+          echo "✅ No settings.local.json tracked in git."
+
+      # ── Guard: skill packages must not contain symlinks ──────────────────────
+      - name: Reject symlinks inside skill package directories
+        run: |
+          SKILL_DIRS=(".claude/skills" ".factory/skills" ".shared")
+          FOUND=0
+          for dir in "${SKILL_DIRS[@]}"; do
+            if [ -d "$dir" ]; then
+              LINKS=$(find "$dir" -type l)
+              if [ -n "$LINKS" ]; then
+                echo "❌ Symlinks found in $dir (breaks marketplace/ZIP install):"
+                echo "$LINKS"
+                FOUND=1
+              fi
+            fi
+          done
+          if [ "$FOUND" -eq 1 ]; then
+            echo ""
+            echo "Fix: run scripts/resolve-symlinks.sh to replace symlinks with real copies."
+            exit 1
+          fi
+          echo "✅ No symlinks in skill package directories."
+
+      # ── Guard: no executable scripts in data directories ────────────────────
+      - name: Reject executable files in data directories
+        run: |
+          EXEC=$(find src/ui-ux-pro-max/data cli/assets/data -type f -perm /111 2>/dev/null || true)
+          if [ -n "$EXEC" ]; then
+            echo "❌ Executable files found in data directories:"
+            echo "$EXEC"
+            exit 1
+          fi
+          echo "✅ No executable files in data directories."

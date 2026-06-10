@@ -82,7 +82,18 @@ When modifying files:
    cp -r src/ui-ux-pro-max/templates/* cli/assets/templates/
    ```
 
-4. **Reference Folders** - No manual sync needed. The CLI generates these from templates during `uipro init`.
+4. **Skill Package Symlinks** - `.claude/skills/ui-ux-pro-max/data` and `scripts` are
+   symlinks to `src/ui-ux-pro-max/`. Symlinks break Claude Marketplace and ZIP installs
+   (error: "Zip file contains a symbolic link"). Before publishing to the marketplace or
+   cutting a release, resolve them:
+   ```bash
+   bash scripts/resolve-symlinks.sh
+   git add .claude/skills .factory/skills
+   git commit -m "fix: resolve symlinks in skill packages"
+   ```
+   The release CI workflow runs this automatically.
+
+5. **Reference Folders** - No manual sync needed. The CLI generates these from templates during `uipro init`.
 
 ## Prerequisites
 
